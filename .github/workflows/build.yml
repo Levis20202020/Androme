@@ -1,0 +1,24 @@
+ame: Build tipa
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package
+        run: |
+          set -e
+          unzip -q source.zip -d src
+          cd "$(dirname "$(find src -name ipabuild.sh | head -1)")"
+          ROOT="$PWD"
+          xcodebuild -project Geranium.xcodeproj -scheme Geranium -configuration Debug \
+            -derivedDataPath "$ROOT/dd" -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
+          brew install ldid
+          mkdir -p out/Payload
+          cp -R dd/Build/Products/Debug-iphoneos/Geranium.app out/Payload/
+          APP="$ROOT/out/Payload/Geranium.app"
+          EXT="$APP/PlugIns/Bookmark Location in Geranium.appex"
+          find "$APP" -name '*.dylib' -exec ldid -S {} \;
+          find "$APP" -name '*.framework' -type d | while read -r f; do ldid -S "$f/$(basename "$f" .framework)"; done
+@@@
